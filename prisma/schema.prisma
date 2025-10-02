@@ -6,10 +6,143 @@
 
 generator client {
   provider = "prisma-client-js"
-  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+enum userRole {
+  owner
+  admin
+  user
+}
+
+enum serviceType {
+  vehicleTax
+  C_M_I
+  carInsurance
+}
+
+enum notificationStatus {
+  pending
+  sent
+}
+
+enum actionType {
+  userLogin
+  userLogout
+  userRegister
+  customerAdd
+  customerEdit
+  customerDelete
+  vehicleAdd
+  vehicleEdit
+  vehicleDelete
+  serviceAdd
+  serviceEdit
+  serviceDelete
+  fileDownload
+  notificationSend
+}
+
+model branch {
+  id      String  @id @default(uuid())
+  name    String?
+  address String?
+  phone   String?
+
+  users     user[]
+  customers customer[]
+  analytics analytics[]
+}
+
+model user {
+  id        String    @id @default(uuid())
+  branchId  String?
+  email     String?
+  password  String?
+  name      String?
+  role      userRole?
+  createdAt DateTime? @default(now())
+
+  branch branch? @relation(fields: [branchId], references: [id])
+  logs   log[]
+}
+
+model blackListJWT {
+  id        String    @id @default(uuid())
+  token     String    @unique
+  createdAt DateTime? @default(now())
+}
+
+model customer {
+  id          String    @id @default(uuid())
+  branchId    String?
+  idCardOrTax String?
+  firstName   String?
+  lastName    String?
+  phone       String?
+  key         String?
+  createdAt   DateTime? @default(now())
+
+  branch   branch?   @relation(fields: [branchId], references: [id])
+  vehicles vehicle[]
+}
+
+model vehicle {
+  id            String    @id @default(uuid())
+  customerId    String?
+  vehicleNumber String?   @unique
+  createdAt     DateTime? @default(now())
+
+  customer customer? @relation(fields: [customerId], references: [id])
+  services service[]
+}
+
+model service {
+  id          String       @id @default(uuid())
+  vehicleId   String?
+  serviceType serviceType?
+  startDate   DateTime?
+  endDate     DateTime?
+  pdfName     String?
+  imageName   String?
+  createdAt   DateTime?    @default(now())
+
+  vehicle       vehicle?       @relation(fields: [vehicleId], references: [id])
+  notifications notification[]
+}
+
+model notification {
+  id         String              @id @default(uuid())
+  serviceId  String?
+  notifyDate DateTime?
+  status     notificationStatus?
+  createdAt  DateTime?           @default(now())
+
+  service service? @relation(fields: [serviceId], references: [id])
+}
+
+model analytics {
+  id             String  @id @default(uuid())
+  branchId       String?
+  month          Int?
+  year           Int?
+  totalCustomers Int?
+  totalServices  Int?
+
+  branch branch? @relation(fields: [branchId], references: [id])
+}
+
+model log {
+  id           String      @id @default(uuid())
+  userId       String?
+  actionType   actionType?
+  actionDetail String?
+  ipAddress    String?
+  createdAt    DateTime?   @default(now())
+
+  user user? @relation(fields: [userId], references: [id])
 }
