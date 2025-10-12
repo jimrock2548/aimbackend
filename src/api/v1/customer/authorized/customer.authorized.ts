@@ -1,5 +1,5 @@
 import { Elysia, t } from "elysia";
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { jwt } from "@elysiajs/jwt";
 import {
   decryptFromString,
@@ -125,7 +125,6 @@ export const customerAuthorized = new Elysia()
       },
       {
         body: t.Object({
-          branch: t.Optional(t.String()),
           idCardOrTax: t.String(),
           firstName: t.String(),
           lastName: t.String(),
@@ -139,12 +138,246 @@ export const customerAuthorized = new Elysia()
       }
     );
 
-    app.get("/getSingleCustomer", async ({ query, set, headers, jwt }) => {
+    app.get(
+      "/list",
+      async ({ query, set, headers, jwt }) => {
+        const auth = headers.authorization;
+        if (!auth) {
+          set.status = 401;
+          return { message: "โทเค็นไม่ถูกต้อง" };
+        }
+
+        const token = auth.split(" ")[1];
+
+        const blacklisted = await prisma.blackListJWT.findUnique({
+          where: { token },
+        });
+        if (blacklisted) {
+          set.status = 401;
+          return { message: "โทเค็นไม่ถูกต้อง" };
+        }
+
+        const payload = await jwt.verify(token);
+        if (
+          !payload ||
+          !payload.id ||
+          typeof payload.id !== "string" ||
+          !payload.branchId ||
+          typeof payload.branchId !== "string"
+        ) {
+          set.status = 401;
+          return { message: "โทเค็นไม่ถูกต้อง" };
+        }
+
+        const user = await prisma.user.findUnique({
+          where: { id: payload.id },
+        });
+        if (!user) {
+          set.status = 404;
+          return { message: "ไม่พบผู้ใช้" };
+        }
+
+        const branchId = payload.branchId;
+        const limit = Number(query.limit) || 10;
+        const cursor = query.cursor ? String(query.cursor) : undefined;
+
+        const data = await prisma.$queryRaw<
+          {
+            customerId: string;
+            firstName: string;
+            lastName: string;
+            phone: string;
+            vehicleCount: bigint;
+            serviceCount: bigint;
+          }[]
+        >(Prisma.sql`
+      SELECT 
+        c.id AS "customerId",
+        c."firstName",
+        c."lastName",
+        c.phone,
+        COUNT(DISTINCT v.id) AS "vehicleCount",
+        COUNT(DISTINCT s.id) AS "serviceCount"
+      FROM customer c
+      LEFT JOIN vehicle v ON v."customerId" = c.id
+      LEFT JOIN service s ON s."vehicleId" = v.id
+      WHERE c."branchId" = ${branchId}
+      ${cursor ? Prisma.sql`AND c.id > ${cursor}` : Prisma.empty}
+      GROUP BY c.id, c."firstName", c."lastName", c.phone
+      ORDER BY c.id ASC
+      LIMIT ${limit};
+    `);
+        const totalCount = await prisma.customer.count({
+          where: { branchId },
+        });
+
+        const customers = data.map((row) => ({
+          ...row,
+          vehicleCount: Number(row.vehicleCount),
+          serviceCount: Number(row.serviceCount),
+        }));
+
+        const nextCursor =
+          customers.length > 0
+            ? customers[customers.length - 1].customerId
+            : null;
+
+        return {
+          message: "ดึงข้อมูลลูกค้าสำเร็จ",
+          data: customers,
+          nextCursor,
+          totalCount,
+        };
+      },
+      {
+        response: {
+          200: t.Object({
+            message: t.String(),
+            data: t.Array(
+              t.Object({
+                customerId: t.String(),
+                firstName: t.String(),
+                lastName: t.String(),
+                phone: t.String(),
+                vehicleCount: t.Number(),
+                serviceCount: t.Number(),
+              })
+            ),
+            nextCursor: t.Union([t.String(), t.Null()]),
+            totalCount: t.Number(),
+          }),
+          401: t.Object({ message: t.String() }),
+          404: t.Object({ message: t.String() }),
+        },
+      }
+    );
+
+    app.get(
+      "/search",
+      async ({ query, set, headers, jwt }) => {
+        const auth = headers.authorization;
+        if (!auth) {
+          set.status = 401;
+          return { message: "โทเค็นไม่ถูกต้อง" };
+        }
+
+        const token = auth.split(" ")[1];
+        const blacklisted = await prisma.blackListJWT.findUnique({
+          where: { token },
+        });
+        if (blacklisted) {
+          set.status = 401;
+          return { message: "โทเค็นไม่ถูกต้อง" };
+        }
+
+        const payload = await jwt.verify(token);
+        if (!payload || !payload.id || typeof payload.id !== "string") {
+          set.status = 401;
+          return { message: "โทเค็นไม่ถูกต้อง" };
+        }
+
+        const user = await prisma.user.findUnique({
+          where: { id: payload.id },
+        });
+
+        if (!user) {
+          set.status = 404;
+          return { message: "ไม่พบผู้ใช้" };
+        }
+
+        const keyword = query.keyword?.trim() ?? "";
+        if (keyword.length < 2) {
+          const recent = await prisma.customer.findMany({
+            take: 20,
+            orderBy: { createdAt: "desc" },
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              phone: true,
+            },
+          });
+          return { message: "โหลดลูกค้าล่าสุด", data: recent };
+        }
+
+        const customers = await prisma
+          .$queryRaw<
+            {
+              id: string;
+              firstName: string;
+              lastName: string;
+              phone: string;
+              vehicleCount: bigint;
+              serviceCount: bigint;
+            }[]
+          >(
+            Prisma.sql`
+          SELECT 
+            c.id,
+            c."firstName",
+            c."lastName",
+            c.phone,
+            COUNT(DISTINCT v.id) AS "vehicleCount",
+            COUNT(DISTINCT s.id) AS "serviceCount"
+          FROM customer c
+          LEFT JOIN vehicle v ON v."customerId" = c.id
+          LEFT JOIN service s ON s."vehicleId" = v.id
+          WHERE (
+            c."firstName" ILIKE ${`%${keyword}%`} OR
+            c."lastName" ILIKE ${`%${keyword}%`} OR
+            c.phone LIKE ${`%${keyword}%`}
+          )
+          GROUP BY c.id, c."firstName", c."lastName", c.phone
+          ORDER BY c."firstName" ASC
+          LIMIT 50;
+        `
+          )
+          .then((data) =>
+            data.map((row) => ({
+              ...row,
+              vehicleCount: Number(row.vehicleCount),
+              serviceCount: Number(row.serviceCount),
+            }))
+          );
+
+        return {
+          message: customers.length
+            ? "ค้นหาลูกค้าสำเร็จ"
+            : "ไม่พบลูกค้าที่ตรงกับคำค้น",
+          data: customers,
+        };
+      },
+      {
+        query: t.Object({
+          keyword: t.String(),
+        }),
+        response: {
+          200: t.Object({
+            message: t.String(),
+            data: t.Array(
+              t.Object({
+                id: t.String(),
+                firstName: t.String(),
+                lastName: t.String(),
+                phone: t.String(),
+                vehicleCount: t.Number(),
+                serviceCount: t.Number(),
+              })
+            ),
+          }),
+          401: t.Object({ message: t.String() }),
+          404: t.Object({ message: t.String() }),
+        },
+      }
+    );
+
+    app.get("/getmore", async ({ query, set, headers, jwt }) => {
       const auth = headers.authorization;
       if (!auth) {
         set.status = 401;
         return { message: "โทเค็นไม่ถูกต้อง" };
       }
+
       const token = auth.split(" ")[1];
       const blacklisted = await prisma.blackListJWT.findUnique({
         where: { token },
@@ -153,20 +386,30 @@ export const customerAuthorized = new Elysia()
         set.status = 401;
         return { message: "โทเค็นไม่ถูกต้อง" };
       }
+
       const payload = await jwt.verify(token);
       if (!payload || !payload.id || typeof payload.id !== "string") {
         set.status = 401;
         return { message: "โทเค็นไม่ถูกต้อง" };
       }
+
       const user = await prisma.user.findUnique({
         where: { id: payload.id },
       });
+
       if (!user) {
         set.status = 404;
         return { message: "ไม่พบผู้ใช้" };
       }
-      const customer = await prisma.customer.findUnique({
-        where: { id: query.customerId },
+
+      const customerId = query.customerId?.trim() ?? "";
+      if (!customerId) {
+        set.status = 400;
+        return { message: "กรุณาระบุ customerId" };
+      }
+
+      const data = await prisma.customer.findUnique({
+        where: { id: customerId },
         select: {
           id: true,
           firstName: true,
@@ -188,19 +431,14 @@ export const customerAuthorized = new Elysia()
           },
         },
       });
-      if (!customer) {
-        set.status = 404;
-        return { message: "ไม่พบลูกค้า" };
-      }
-      return {
-        message: "ดึงข้อมูลลูกค้าสำเร็จ",
-        data: { ...customer },
-      };
+
+      return { message: "ดึงข้อมูลสำเร็จ", data: data };
     });
 
-    app.get(
-      "/list",
-      async ({ set, headers, jwt }) => {
+    app.patch(
+      "/edit",
+      async ({ query, body, set, headers, jwt }) => {
+        const { firstName, lastName, phone } = body;
         const auth = headers.authorization;
         if (!auth) {
           set.status = 401;
@@ -226,120 +464,32 @@ export const customerAuthorized = new Elysia()
           set.status = 404;
           return { message: "ไม่พบผู้ใช้" };
         }
-        const customers = await prisma.customer.findMany({
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            phone: true,
-          },
-          orderBy: { createdAt: "desc" },
-        });
-        return {
-          message: "ดึงข้อมูลลูกค้าสำเร็จ",
-          data: customers,
-        };
-      },
-      {
-        response: {
-          200: t.Object({
-            message: t.String(),
-            data: t.Array(
-              t.Object({
-                id: t.String(),
-                firstName: t.String(),
-                lastName: t.String(),
-                phone: t.String(),
-              })
-            ),
-          }),
-          401: t.Object({ message: t.String() }),
-          404: t.Object({ message: t.String() }),
-        },
-      }
-    );
-
-    app.get(
-      "/search",
-      async ({ query, set, headers, jwt }) => {
-        const auth = headers.authorization;
-        if (!auth) {
-          set.status = 401;
-          return { message: "โทเค็นไม่ถูกต้อง" };
+        const customerId = query.customerId?.trim() ?? "";
+        if (!customerId) {
+          set.status = 400;
+          return { message: "กรุณาระบุ customerId" };
         }
-
-        const token = auth.split(" ")[1];
-
-        const blacklisted = await prisma.blackListJWT.findUnique({
-          where: { token },
+        const customer = await prisma.customer.findUnique({
+          where: { id: customerId },
         });
-        if (blacklisted) {
-          set.status = 401;
-          return { message: "โทเค็นไม่ถูกต้อง" };
-        }
-
-        const payload = await jwt.verify(token);
-
-        if (!payload || !payload.id || typeof payload.id !== "string") {
-          set.status = 401;
-          return { message: "โทเค็นไม่ถูกต้อง" };
-        }
-        const user = await prisma.user.findUnique({
-          where: { id: payload.id },
-        });
-
-        if (!user) {
+        if (!customer) {
           set.status = 404;
-          return { message: "ไม่พบผู้ใช้" };
+          return { message: "ไม่พบลูกค้า" };
         }
-        // const customer = await prisma.customer.findMany({
-        //   where: {
-        //     OR: [
-        //       { firstName: { contains: query.keyword, mode: "insensitive" } },
-        //       { lastName: { contains: query.keyword, mode: "insensitive" } },
-        //       { phone: { contains: query.keyword } },
-        //     ],
-        //   },
-        //   select: {
-        //     id: true,
-        //     firstName: true,
-        //     lastName: true,
-        //     phone: true,
-        //   },
-        // });
-
-        const customer = await prisma.$queryRaw<
-          { id: string; firstName: string; lastName: string; phone: string }[]
-        >`
-          SELECT id, "firstName", "lastName", phone
-          FROM "customer"
-          WHERE LOWER("firstName") LIKE LOWER(${`%${query.keyword}%`})
-          OR LOWER("lastName") LIKE LOWER(${`%${query.keyword}%`})
-          OR phone LIKE ${`%${query.keyword}%`}
-        `;
-
-        console.log(customer);
-        return {
-          message: "ค้นหาลูกค้าสำเร็จ",
-          data: customer,
-        };
+        await prisma.customer.update({
+          where: { id: customerId },
+          data: { firstName, lastName, phone },
+        });
+        return { message: "แก้ไขข้อมูลสำเร็จ" };
       },
       {
-        query: t.Object({
-          keyword: t.String(),
+        body: t.Object({
+          firstName: t.String(),
+          lastName: t.String(),
+          phone: t.String(),
         }),
         response: {
-          200: t.Object({
-            message: t.String(),
-            data: t.Array(
-              t.Object({
-                id: t.String(),
-                firstName: t.String(),
-                lastName: t.String(),
-                phone: t.String(),
-              })
-            ),
-          }),
+          200: t.Object({ message: t.String() }),
           401: t.Object({ message: t.String() }),
           404: t.Object({ message: t.String() }),
         },

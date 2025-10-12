@@ -10,17 +10,13 @@ export const fileAuthorized = new Elysia().group(
       const ext = fileName.split(".").pop()?.toLowerCase();
       const folder = ext === "pdf" ? "storage_pdf" : "storage_imgs";
 
-      // ใช้ process.cwd() ให้เป็น root ของโปรเจกต์
       const filePath = path.join(process.cwd(), "storage", folder, fileName);
-
-      console.log("Serving file from:", filePath);
 
       if (!fs.existsSync(filePath)) {
         set.status = 404;
         return { message: "ไม่พบไฟล์" };
       }
 
-      // Content-Type
       const contentTypes: Record<string, string> = {
         png: "image/png",
         jpg: "image/jpeg",
