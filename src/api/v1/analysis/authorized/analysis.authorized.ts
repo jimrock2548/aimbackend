@@ -84,5 +84,53 @@ export const analysisAuthorized = new Elysia()
       };
     });
 
+    app.get("/log", async ({ jwt, set, headers }) => {
+      const auth = headers.authorization;
+      if (!auth) {
+        set.status = 401;
+        return { message: "โทเค็นไม่ถูกต้อง" };
+      }
+      const token = auth.split(" ")[1];
+      const blacklisted = await prisma.blackListJWT.findUnique({
+        where: { token },
+      });
+      if (blacklisted) {
+        set.status = 401;
+        return { message: "โทเค็นไม่ถูกต้อง" };
+      }
+      const payload = await jwt.verify(token);
+      if (!payload || !payload.id || typeof payload.id !== "string") {
+        set.status = 401;
+        return { message: "โทเค็นไม่ถูกต้อง" };
+      }
+      if (!payload.branchId || typeof payload.branchId !== "string") {
+        set.status = 401;
+        return { message: "โทเค็นไม่ถูกต้อง" };
+      }
+      const user = await prisma.user.findUnique({
+        where: { id: payload.id },
+      });
+      if (!user) {
+        set.status = 404;
+        return { message: "ไม่พบผู้ใช้" };
+      }
+      const logs = await prisma.log.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: "desc" },
+        take: 6,
+        include: {
+          user: {
+            select: {
+              name: true,
+            },
+          },
+        },
+      });
+      return {
+        message: "ดึงข้อมูลสำเร็จ",
+        data: logs,
+      };
+    });
+
     return app;
   });
