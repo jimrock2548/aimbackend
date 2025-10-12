@@ -42,12 +42,13 @@ export const analysisAuthorized = new Elysia()
         set.status = 404;
         return { message: "ไม่พบผู้ใช้" };
       }
-      const [customerCount, vehicleCount, expvehicleCount] = await Promise.all([
-        prisma.customer.count({ where: { branchId: payload.branchId } }),
-        prisma.vehicle.count({
-          where: { customer: { branchId: payload.branchId } },
-        }),
-        prisma.$queryRaw<{ serviceCount: bigint }[]>`
+      const [customerCount, vehicleCount, expvehicleCount, expvehicleInfo] =
+        await Promise.all([
+          prisma.customer.count({ where: { branchId: payload.branchId } }),
+          prisma.vehicle.count({
+            where: { customer: { branchId: payload.branchId } },
+          }),
+          prisma.$queryRaw<{ serviceCount: bigint }[]>`
       SELECT COUNT(*) AS "serviceCount"
       FROM service s
       JOIN vehicle v ON v.id = s."vehicleId"
@@ -55,7 +56,22 @@ export const analysisAuthorized = new Elysia()
       WHERE s."endDate" IS NOT NULL
         AND s."endDate" <= NOW() + INTERVAL '30 days';
     `,
-      ]);
+          prisma.$queryRaw`
+      SELECT 
+        s.id AS "serviceId",
+        s."serviceType",
+        s."endDate",
+        v."vehicleNumber",
+        c."firstName" || ' ' || c."lastName" AS "customerName",
+        c.phone
+      FROM service s
+      JOIN vehicle v ON v.id = s."vehicleId"
+      JOIN customer c ON c.id = v."customerId"
+      WHERE s."endDate" IS NOT NULL
+        AND s."endDate" <= NOW() + INTERVAL '30 days'
+      ORDER BY s."endDate" ASC;
+    `,
+        ]);
 
       return {
         message: "ข้อมูลการวิเคราะห์",
@@ -63,6 +79,7 @@ export const analysisAuthorized = new Elysia()
           customerCount,
           vehicleCount,
           expvehicleCount: Number(expvehicleCount[0]?.serviceCount || 0),
+          expvehicleInfo,
         },
       };
     });

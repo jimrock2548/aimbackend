@@ -7,6 +7,7 @@ import { customerAuthorized } from "./api/v1/customer/authorized/customer.author
 import { vehicleAuthorized } from "./api/v1/vehicle/authorized/vehicle.authorized";
 import { inclassGuest } from "./api/v1/inclass/guest/inclass.guest";
 import { fileAuthorized } from "./api/v1/file/authorized/file.authorized";
+import { analysisAuthorized } from "./api/v1/analysis/authorized/analysis.authorized";
 
 const app = new Elysia()
   .use(swagger())
@@ -17,6 +18,7 @@ const app = new Elysia()
   .use(vehicleAuthorized)
   .use(inclassGuest)
   .use(fileAuthorized)
+  .use(analysisAuthorized)
   .use(cors())
   .listen(4000);
 
