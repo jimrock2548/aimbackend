@@ -42,18 +42,27 @@ export const analysisAuthorized = new Elysia()
         set.status = 404;
         return { message: "ไม่พบผู้ใช้" };
       }
-      const customerCount = await prisma.customer.count({
-        where: { branchId: payload.branchId },
-      });
-      const vehicleCount = await prisma.vehicle.count({
-        where: { customer: { branchId: payload.branchId } },
-      });
+      const [customerCount, vehicleCount, expvehicleCount] = await Promise.all([
+        prisma.customer.count({ where: { branchId: payload.branchId } }),
+        prisma.vehicle.count({
+          where: { customer: { branchId: payload.branchId } },
+        }),
+        prisma.$queryRaw<{ serviceCount: bigint }[]>`
+      SELECT COUNT(*) AS "serviceCount"
+      FROM service s
+      JOIN vehicle v ON v.id = s."vehicleId"
+      JOIN customer c ON c.id = v."customerId"
+      WHERE s."endDate" IS NOT NULL
+        AND s."endDate" <= NOW() + INTERVAL '30 days';
+    `,
+      ]);
 
       return {
         message: "ข้อมูลการวิเคราะห์",
         data: {
           customerCount,
           vehicleCount,
+          expvehicleCount: Number(expvehicleCount[0]?.serviceCount || 0),
         },
       };
     });

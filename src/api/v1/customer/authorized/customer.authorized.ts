@@ -480,6 +480,17 @@ export const customerAuthorized = new Elysia()
           where: { id: customerId },
           data: { firstName, lastName, phone },
         });
+        const ipAddress = headers["x-forwarded-for"]
+          ? headers["x-forwarded-for"].split(",")[0].trim()
+          : headers["x-real-ip"] || "unknown";
+        await prisma.log.create({
+          data: {
+            actionType: "customerEdit",
+            userId: user.id,
+            actionDetail: `แก้ไขข้อมูลลูกค้าจาก ${customer.firstName} ${customer.lastName} ${customer.phone} เป็น ${firstName} ${lastName} ${phone} สำเร็จ`,
+            ipAddress,
+          },
+        });
         return { message: "แก้ไขข้อมูลสำเร็จ" };
       },
       {
@@ -493,6 +504,87 @@ export const customerAuthorized = new Elysia()
           401: t.Object({ message: t.String() }),
           404: t.Object({ message: t.String() }),
         },
+      }
+    );
+
+    app.delete(
+      "/delete",
+      async ({ query, set, headers, jwt, request }) => {
+        const auth = headers.authorization;
+        if (!auth) {
+          set.status = 401;
+          return { message: "โทเค็นไม่ถูกต้อง" };
+        }
+        const token = auth.split(" ")[1];
+        const blacklisted = await prisma.blackListJWT.findUnique({
+          where: { token },
+        });
+        if (blacklisted) {
+          set.status = 401;
+          return { message: "โทเค็นไม่ถูกต้อง" };
+        }
+        const payload = await jwt.verify(token);
+        if (!payload || !payload.id || typeof payload.id !== "string") {
+          set.status = 401;
+          return { message: "โทเค็นไม่ถูกต้อง" };
+        }
+        const user = await prisma.user.findUnique({
+          where: { id: payload.id },
+        });
+        if (!user) {
+          set.status = 404;
+          return { message: "ไม่พบผู้ใช้" };
+        }
+        const customerId = query.customerId?.trim() ?? "";
+        if (!customerId) {
+          set.status = 400;
+          return { message: "กรุณาระบุ customerId" };
+        }
+        const customer = await prisma.customer.findUnique({
+          where: { id: customerId },
+        });
+        if (!customer) {
+          set.status = 404;
+          return { message: "ไม่พบลูกค้า" };
+        }
+        await prisma.$transaction([
+          prisma.service.deleteMany({
+            where: {
+              vehicle: { customerId },
+            },
+          }),
+          prisma.vehicle.deleteMany({
+            where: { customerId },
+          }),
+          prisma.customer.delete({
+            where: { id: customerId },
+          }),
+        ]);
+        const ipAddress =
+          request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+          request.headers.get("x-real-ip") ||
+          "unknown";
+
+        await prisma.log.create({
+          data: {
+            actionType: "customerDelete",
+            userId: user.id,
+            actionDetail: `ลบลูกค้า ${customer.firstName} ${customer.lastName} สำเร็จ`,
+            ipAddress,
+          },
+        });
+        return { message: "ลบลูกค้าสำเร็จ" };
+      },
+      {
+        response: {
+          200: t.Object({ message: t.String() }),
+          400: t.Object({ message: t.String() }),
+          401: t.Object({ message: t.String() }),
+          404: t.Object({ message: t.String() }),
+        },
+        query: t.Object({
+          customerId: t.String(),
+        }),
       }
     );
 
