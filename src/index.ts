@@ -8,14 +8,31 @@ import { vehicleAuthorized } from "./api/v1/vehicle/authorized/vehicle.authorize
 import { inclassGuest } from "./api/v1/inclass/guest/inclass.guest";
 import { fileAuthorized } from "./api/v1/file/authorized/file.authorized";
 import { analysisAuthorized } from "./api/v1/analysis/authorized/analysis.authorized";
+import { vehicleGuest } from "./api/v1/vehicle/guest/vehicle.guest";
 
 const app = new Elysia()
-  .use(swagger())
+  .use(
+    swagger({
+      documentation: {
+        security: [{ bearerAuth: [] }],
+        components: {
+          securitySchemes: {
+            bearerAuth: {
+              type: "http",
+              scheme: "bearer",
+              bearerFormat: "JWT",
+            },
+          },
+        },
+      },
+    })
+  )
   .get("/", () => "Hello Elysia")
   .use(authAuthorized)
   .use(authGuest)
   .use(customerAuthorized)
   .use(vehicleAuthorized)
+  .use(vehicleGuest)
   .use(inclassGuest)
   .use(fileAuthorized)
   .use(analysisAuthorized)
