@@ -12,7 +12,7 @@ export const analysisAuthorized = new Elysia()
     })
   )
   .group("/api/v1/analysis/authorized", (app) => {
-    app.get("/all", async ({ jwt, set, headers }) => {
+    app.get("/summary", async ({ jwt, set, headers }) => {
       const auth = headers.authorization;
       if (!auth) {
         set.status = 401;
