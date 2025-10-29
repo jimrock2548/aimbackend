@@ -1,6 +1,6 @@
 import jwt from "@elysiajs/jwt";
 import { PrismaClient } from "@prisma/client";
-import { Elysia } from "elysia";
+import { Elysia, t } from "elysia";
 
 const prisma = new PrismaClient();
 
@@ -84,7 +84,7 @@ export const analysisAuthorized = new Elysia()
       };
     });
 
-    app.get("/log", async ({ jwt, set, headers }) => {
+    app.get("/getlog", async ({ jwt, set, headers }) => {
       const auth = headers.authorization;
       if (!auth) {
         set.status = 401;
@@ -131,6 +131,109 @@ export const analysisAuthorized = new Elysia()
         data: logs,
       };
     });
+
+    app.get(
+      "/totalGraph",
+      async ({ set, jwt, headers }) => {
+        const auth = headers.authorization;
+        if (!auth) {
+          set.status = 401;
+          return { message: "โทเค็นไม่ถูกต้อง" };
+        }
+        const token = auth.split(" ")[1];
+        const blacklisted = await prisma.blackListJWT.findUnique({
+          where: { token },
+        });
+        if (blacklisted) {
+          set.status = 401;
+          return { message: "โทเค็นไม่ถูกต้อง" };
+        }
+        const payload = await jwt.verify(token);
+        if (!payload || !payload.id || typeof payload.id !== "string") {
+          set.status = 401;
+          return { message: "โทเค็นไม่ถูกต้อง" };
+        }
+        if (!payload.branchId || typeof payload.branchId !== "string") {
+          set.status = 401;
+          return { message: "โทเค็นไม่ถูกต้อง" };
+        }
+        try {
+          const analytics = await prisma.analytics.findMany({
+            where: {
+              branchId: payload.branchId,
+            },
+            orderBy: [{ year: "desc" }, { month: "asc" }],
+          });
+
+          const monthNames = [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+          ];
+
+          const groupedData: Record<
+            string,
+            { month: string; totalCustomers: number; totalServices: number }[]
+          > = {};
+
+          for (const item of analytics) {
+            if (!item.year) continue;
+            const year = item.year.toString();
+
+            if (!groupedData[year]) {
+              groupedData[year] = monthNames.map((month) => ({
+                month,
+                totalCustomers: 0,
+                totalServices: 0,
+              }));
+            }
+
+            const monthIndex = (item.month ?? 1) - 1;
+            groupedData[year][monthIndex] = {
+              month: monthNames[monthIndex],
+              totalCustomers: item.totalCustomers ?? 0,
+              totalServices: item.totalServices ?? 0,
+            };
+          }
+
+          return {
+            message: "ดึงข้อมูลสำเร็จ",
+            data: groupedData,
+          };
+        } catch (error) {
+          console.error("❌ Export analytics error:", error);
+          set.status = 500;
+          return { message: "เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์" };
+        }
+      },
+      {
+        response: {
+          200: t.Object({
+            message: t.String(),
+            data: t.Record(
+              t.String(),
+              t.Array(
+                t.Object({
+                  month: t.String(),
+                  totalCustomers: t.Number(),
+                  totalServices: t.Number(),
+                })
+              )
+            ),
+          }),
+          500: t.Object({ message: t.String() }),
+        },
+      }
+    );
 
     return app;
   });

@@ -107,6 +107,37 @@ export const customerAuthorized = new Elysia()
           },
         });
 
+        const currentDate = new Date();
+        const month = currentDate.getMonth() + 1;
+        const year = currentDate.getFullYear() + 543;
+
+        const existingAnalytics = await prisma.analytics.findFirst({
+          where: {
+            branchId: payload.branchId,
+            month,
+            year,
+          },
+        });
+
+        if (existingAnalytics) {
+          await prisma.analytics.update({
+            where: { id: existingAnalytics.id },
+            data: {
+              totalCustomers: (existingAnalytics.totalCustomers ?? 0) + 1,
+            },
+          });
+        } else {
+          await prisma.analytics.create({
+            data: {
+              branchId: payload.branchId,
+              month,
+              year,
+              totalCustomers: 1,
+              totalServices: 0,
+            },
+          });
+        }
+
         const ipAddress =
           request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
           request.headers.get("x-real-ip") ||

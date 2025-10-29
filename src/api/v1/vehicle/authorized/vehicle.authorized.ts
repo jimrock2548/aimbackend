@@ -207,7 +207,6 @@ export const vehicleAuthorized = new Elysia()
           return { message: "ไม่พบผู้ใช้" };
         }
 
-        // ตรวจนามสกุลไฟล์
         const ext = file.name?.split(".").pop()?.toLowerCase();
         if (!ext || !["jpg", "jpeg", "png", "pdf"].includes(ext)) {
           set.status = 400;
@@ -217,12 +216,10 @@ export const vehicleAuthorized = new Elysia()
         const folder = ext === "pdf" ? "storage_pdf" : "storage_imgs";
         const buffer = Buffer.from(await file.arrayBuffer());
 
-        // เช็คว่ามีข้อมูล service เดิมไหม
         const checkExisting = await prisma.service.findFirst({
           where: { vehicleId, serviceType },
         });
 
-        // ✅ ถ้ามีไฟล์เก่าใน DB → ลบไฟล์ก่อน
         if (checkExisting) {
           try {
             if (ext === "pdf" && checkExisting.pdfName) {
@@ -250,7 +247,7 @@ export const vehicleAuthorized = new Elysia()
               }
             }
           } catch (error) {
-            console.error("❌ ลบไฟล์เก่าไม่สำเร็จ:", error);
+            console.error("ลบไฟล์เก่าไม่สำเร็จ:", error);
           }
         }
 
@@ -286,6 +283,42 @@ export const vehicleAuthorized = new Elysia()
               imageName: ["jpg", "jpeg", "png"].includes(ext) ? fileName : null,
             },
           });
+
+          const currentDate = new Date();
+          const month = currentDate.getMonth() + 1;
+          const year = currentDate.getFullYear() + 543;
+
+          if (!payload.branchId || typeof payload.branchId !== "string") {
+            set.status = 401;
+            return { message: "โทเค็นไม่ถูกต้อง" };
+          }
+
+          const existingAnalytics = await prisma.analytics.findFirst({
+            where: {
+              branchId: payload.branchId,
+              month,
+              year,
+            },
+          });
+
+          if (existingAnalytics) {
+            await prisma.analytics.update({
+              where: { id: existingAnalytics.id },
+              data: {
+                totalServices: (existingAnalytics.totalServices ?? 0) + 1,
+              },
+            });
+          } else {
+            await prisma.analytics.create({
+              data: {
+                branchId: payload.branchId,
+                month,
+                year,
+                totalCustomers: 0,
+                totalServices: 1,
+              },
+            });
+          }
         }
 
         const ipAddress =
