@@ -35,21 +35,21 @@ export const lineAuthorized = new Elysia().group(
         body: t.Object({
           events: t.Array(
             t.Object({
-              message: t
-                .Object({
+              message: t.Optional(
+                t.Object({
                   id: t.String(),
                   type: t.String(),
-                  text: t.String(),
+                  text: t.Optional(t.String()),
                 })
-                .Optional(),
+              ),
               timestamp: t.Number(),
-              mode: t.String().Optional(),
-              webhookEventId: t.String().Optional(),
-              deliveryContext: t
-                .Object({ isRedelivery: t.Boolean() })
-                .Optional(),
+              mode: t.Optional(t.String()),
+              webhookEventId: t.Optional(t.String()),
+              deliveryContext: t.Optional(
+                t.Object({ isRedelivery: t.Boolean() })
+              ),
               type: t.String(),
-              replyToken: t.String().Optional(),
+              replyToken: t.Optional(t.String()),
               source: t.Object({
                 userId: t.String(),
                 type: t.String(),
