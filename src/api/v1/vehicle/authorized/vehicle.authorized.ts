@@ -349,6 +349,10 @@ export const vehicleAuthorized = new Elysia()
           endDate: t.String(),
           file: t.File({ maxSize: 50 * 1024 * 1024 }),
         }),
+        cors: {
+          origin: "https://preview.kivotos.sh",
+          credentials: true,
+        },
         response: {
           200: t.Object({ message: t.String(), fileName: t.String() }),
           400: t.Object({ message: t.String() }),
