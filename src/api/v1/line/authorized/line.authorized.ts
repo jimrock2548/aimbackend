@@ -39,7 +39,7 @@ export const lineAuthorized = new Elysia().group(
                 .Object({
                   id: t.String(),
                   type: t.String(),
-                  text: t.String().Optional(),
+                  text: t.String(),
                 })
                 .Optional(),
               timestamp: t.Number(),
