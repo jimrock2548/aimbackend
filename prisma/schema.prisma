@@ -86,6 +86,7 @@ model customer {
   phone       String?
   key         String?
   createdAt   DateTime? @default(now())
+  isDelete    Boolean   @default(false)
 
   branch   branch?   @relation(fields: [branchId], references: [id])
   vehicles vehicle[]
@@ -96,6 +97,7 @@ model vehicle {
   customerId    String?
   vehicleNumber String?   @unique
   createdAt     DateTime? @default(now())
+  isDelete      Boolean   @default(false)
 
   customer customer? @relation(fields: [customerId], references: [id])
   services service[]
@@ -145,4 +147,10 @@ model log {
   createdAt    DateTime?   @default(now())
 
   user user? @relation(fields: [userId], references: [id])
+}
+
+model lineWebhookEvent {
+  id        String    @id @default(uuid())
+  json      Json?
+  createdAt DateTime? @default(now())
 }

@@ -9,6 +9,7 @@ import { inclassGuest } from "./api/v1/inclass/guest/inclass.guest";
 import { fileAuthorized } from "./api/v1/file/authorized/file.authorized";
 import { analysisAuthorized } from "./api/v1/analysis/authorized/analysis.authorized";
 import { vehicleGuest } from "./api/v1/vehicle/guest/vehicle.guest";
+import { lineAuthorized } from "./api/v1/line/authorized/line.authorized";
 
 const app = new Elysia()
   .use(
@@ -42,6 +43,7 @@ const app = new Elysia()
   .use(inclassGuest)
   .use(fileAuthorized)
   .use(analysisAuthorized)
+  .use(lineAuthorized)
   .listen({ port: 4000, hostname: "0.0.0.0" });
 
 console.log(
