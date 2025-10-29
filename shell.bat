@@ -1,25 +1,25 @@
 @echo off
 set /p name=Enter the name: 
 
-REM Guest file
-mkdir src\api\v1\%name%\guest
-echo import { Elysia } from "elysia";  > src\api\v1\%name%\guest\%name%.guest.ts
-echo export const %name%Guest = new Elysia().group( >> src\api\v1\%name%\guest\%name%.guest.ts
-echo   "/api/v1/%name%/guest", >> src\api\v1\%name%\guest\%name%.guest.ts
-echo   (app^) => { >> src\api\v1\%name%\guest\%name%.guest.ts
-echo     return app; >> src\api\v1\%name%\guest\%name%.guest.ts
-echo   } >> src\api\v1\%name%\guest\%name%.guest.ts
-echo ); >> src\api\v1\%name%\guest\%name%.guest.ts
+@REM REM Guest file
+@REM mkdir src\api\v1\%name%\guest
+@REM echo import { Elysia } from "elysia";  > src\api\v1\%name%\guest\%name%.guest.ts
+@REM echo export const %name%Guest = new Elysia().group( >> src\api\v1\%name%\guest\%name%.guest.ts
+@REM echo   "/api/v1/%name%/guest", >> src\api\v1\%name%\guest\%name%.guest.ts
+@REM echo   (app^) => { >> src\api\v1\%name%\guest\%name%.guest.ts
+@REM echo     return app; >> src\api\v1\%name%\guest\%name%.guest.ts
+@REM echo   } >> src\api\v1\%name%\guest\%name%.guest.ts
+@REM echo ); >> src\api\v1\%name%\guest\%name%.guest.ts
 
-@REM REM Authorized file
-@REM mkdir src\api\v1\%name%\authorized
-@REM echo import { Elysia } from "elysia";  > src\api\v1\%name%\authorized\%name%.authorized.ts
-@REM echo export const %name%Authorized = new Elysia().group( >> src\api\v1\%name%\authorized\%name%.authorized.ts
-@REM echo   "/api/v1/%name%/authorized", >> src\api\v1\%name%\authorized\%name%.authorized.ts
-@REM echo   (app^) => { >> src\api\v1\%name%\authorized\%name%.authorized.ts
-@REM echo     return app; >> src\api\v1\%name%\authorized\%name%.authorized.ts
-@REM echo   } >> src\api\v1\%name%\authorized\%name%.authorized.ts
-@REM echo ); >> src\api\v1\%name%\authorized\%name%.authorized.ts
+REM Authorized file
+mkdir src\api\v1\%name%\authorized
+echo import { Elysia } from "elysia";  > src\api\v1\%name%\authorized\%name%.authorized.ts
+echo export const %name%Authorized = new Elysia().group( >> src\api\v1\%name%\authorized\%name%.authorized.ts
+echo   "/api/v1/%name%/authorized", >> src\api\v1\%name%\authorized\%name%.authorized.ts
+echo   (app^) => { >> src\api\v1\%name%\authorized\%name%.authorized.ts
+echo     return app; >> src\api\v1\%name%\authorized\%name%.authorized.ts
+echo   } >> src\api\v1\%name%\authorized\%name%.authorized.ts
+echo ); >> src\api\v1\%name%\authorized\%name%.authorized.ts
 
 REM Restricted file
 @REM mkdir src\api\v1\%name%\restricted

@@ -12,6 +12,12 @@ import { vehicleGuest } from "./api/v1/vehicle/guest/vehicle.guest";
 
 const app = new Elysia()
   .use(
+    cors({
+      origin: ["https://preview.kivotos.sh", "http://localhost:3000"],
+      credentials: true,
+    })
+  )
+  .use(
     swagger({
       documentation: {
         security: [{ bearerAuth: [] }],
@@ -36,11 +42,7 @@ const app = new Elysia()
   .use(inclassGuest)
   .use(fileAuthorized)
   .use(analysisAuthorized)
-  .use(cors())
-  .listen({
-    port: 4000,
-    hostname: "0.0.0.0",
-  });
+  .listen({ port: 4000, hostname: "0.0.0.0" });
 
 console.log(
   `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`
