@@ -87,6 +87,7 @@ model customer {
   key         String?
   createdAt   DateTime? @default(now())
   isDelete    Boolean   @default(false)
+  lineUserId  String?   @unique
 
   branch   branch?   @relation(fields: [branchId], references: [id])
   vehicles vehicle[]
@@ -104,14 +105,15 @@ model vehicle {
 }
 
 model service {
-  id          String       @id @default(uuid())
-  vehicleId   String?
-  serviceType serviceType?
-  startDate   DateTime?
-  endDate     DateTime?
-  pdfName     String?
-  imageName   String?
-  createdAt   DateTime?    @default(now())
+  id                    String       @id @default(uuid())
+  vehicleId             String?
+  serviceType           serviceType?
+  startDate             DateTime?
+  endDate               DateTime?
+  pdfName               String?
+  imageName             String?
+  lineNotificationsSent Boolean?     @default(false)
+  createdAt             DateTime?    @default(now())
 
   vehicle       vehicle?       @relation(fields: [vehicleId], references: [id])
   notifications notification[]
@@ -149,8 +151,9 @@ model log {
   user user? @relation(fields: [userId], references: [id])
 }
 
-model lineWebhookEvent {
+model configSite {
   id        String    @id @default(uuid())
-  json      Json?
+  key       String    @unique
+  value     String?
   createdAt DateTime? @default(now())
 }

@@ -12,23 +12,49 @@ export const lineAuthorized = new Elysia().group(
         const events = body?.events || [];
 
         for (const event of events) {
-          const userId = event.source?.userId;
-          const type = event.type;
-          const text = event.message?.text; // 👈 ดึงข้อความจากผู้ใช้
+          const text = event.message?.text?.trim();
 
-          console.log("LINE event type:", type);
-          console.log("LINE userId:", userId);
-          console.log("User message:", text);
+          if (!text) continue;
 
-          // เก็บข้อมูลทั้งหมดลง DB (optional)
-          await prisma.lineWebhookEvent.create({
-            data: {
-              json: body,
-            },
-          });
+          if (text.startsWith("ลงชื่อทะเบียน")) {
+            const plate = text.replace(/^ลงชื่อทะเบียน\s*/i, "").trim();
+
+            // console.log("ดักทะเบียนได้:", plate);
+
+            const vehicle = await prisma.vehicle.findFirst({
+              where: { vehicleNumber: plate },
+              select: { customerId: true },
+            });
+
+            if (!vehicle) {
+              return "OK";
+            }
+
+            const lineToken = await prisma.configSite.findUnique({
+              where: { key: "LineToken" },
+            });
+
+            const customerId = vehicle?.customerId;
+
+            await prisma.customer.update({
+              where: { id: customerId ?? undefined },
+              data: { lineUserId: event.source.userId },
+            });
+            await fetch("https://api.line.me/v2/bot/message/reply", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${lineToken?.value}`,
+              },
+              body: JSON.stringify({
+                replyToken: event.replyToken,
+                messages: [
+                  { type: "text", text: `ทะเบียนของคุณคือ: ${plate}` },
+                ],
+              }),
+            });
+          }
         }
-
-        // ต้องส่ง response 200 OK กลับไปให้ LINE เสมอ
         return "OK";
       },
       {
@@ -42,18 +68,12 @@ export const lineAuthorized = new Elysia().group(
                   text: t.Optional(t.String()),
                 })
               ),
-              timestamp: t.Number(),
-              mode: t.Optional(t.String()),
-              webhookEventId: t.Optional(t.String()),
-              deliveryContext: t.Optional(
-                t.Object({ isRedelivery: t.Boolean() })
-              ),
               type: t.String(),
-              replyToken: t.Optional(t.String()),
               source: t.Object({
                 userId: t.String(),
                 type: t.String(),
               }),
+              replyToken: t.Optional(t.String()),
             })
           ),
         }),
