@@ -10,6 +10,7 @@ export const lineAuthorized = new Elysia().group(
       "/webhook",
       async ({ body }) => {
         const events = body?.events || [];
+        console.log("Received LINE webhook events:", events);
 
         for (const event of events) {
           const text = event.message?.text?.trim();
@@ -19,7 +20,7 @@ export const lineAuthorized = new Elysia().group(
           if (text.startsWith("ลงชื่อทะเบียน")) {
             const plate = text.replace(/^ลงชื่อทะเบียน\s*/i, "").trim();
 
-            // console.log("ดักทะเบียนได้:", plate);
+            console.log("ดักทะเบียนได้:", plate);
 
             const vehicle = await prisma.vehicle.findFirst({
               where: { vehicleNumber: plate },
