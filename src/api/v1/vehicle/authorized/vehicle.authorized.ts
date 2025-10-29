@@ -347,7 +347,7 @@ export const vehicleAuthorized = new Elysia()
           }),
           startDate: t.String(),
           endDate: t.String(),
-          file: t.File(),
+          file: t.File({ maxSize: 50 * 1024 * 1024 }),
         }),
         response: {
           200: t.Object({ message: t.String(), fileName: t.String() }),
