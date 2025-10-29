@@ -11,20 +11,24 @@ export const lineAuthorized = new Elysia().group(
       async ({ body }) => {
         const events = body?.events || [];
 
-        events.forEach((event: any) => {
+        for (const event of events) {
           const userId = event.source?.userId;
           const type = event.type;
+          const text = event.message?.text; // 👈 ดึงข้อความจากผู้ใช้
 
           console.log("LINE event type:", type);
           console.log("LINE userId:", userId);
-        });
+          console.log("User message:", text);
 
-        await prisma.lineWebhookEvent.create({
-          data: {
-            json: body,
-          },
-        });
+          // เก็บข้อมูลทั้งหมดลง DB (optional)
+          await prisma.lineWebhookEvent.create({
+            data: {
+              json: body,
+            },
+          });
+        }
 
+        // ต้องส่ง response 200 OK กลับไปให้ LINE เสมอ
         return "OK";
       },
       {
@@ -45,7 +49,7 @@ export const lineAuthorized = new Elysia().group(
                 .Object({ isRedelivery: t.Boolean() })
                 .Optional(),
               type: t.String(),
-              replyToken: t.String(),
+              replyToken: t.String().Optional(),
               source: t.Object({
                 userId: t.String(),
                 type: t.String(),
