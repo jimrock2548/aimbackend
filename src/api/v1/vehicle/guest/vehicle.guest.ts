@@ -13,7 +13,7 @@ export const vehicleGuest = new Elysia().group(
         const vehicles = await prisma.vehicle.findMany({
           where: {
             vehicleNumber: {
-              contains: keyword,
+              equals: keyword,
               mode: "insensitive",
             },
           },
@@ -28,7 +28,7 @@ export const vehicleGuest = new Elysia().group(
             },
           },
         });
-        if (!vehicles) {
+        if (vehicles.length === 0) {
           set.status = 404;
           return {
             message: "ไม่พบรถที่ตรงกับคำค้น",
