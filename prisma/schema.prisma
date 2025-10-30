@@ -87,7 +87,7 @@ model customer {
   key         String?
   createdAt   DateTime? @default(now())
   isDelete    Boolean   @default(false)
-  lineUserId  String?   @unique
+  lineUserId  String?
 
   branch   branch?   @relation(fields: [branchId], references: [id])
   vehicles vehicle[]
