@@ -127,5 +127,21 @@ export const authAuthorized = new Elysia()
       }
     );
 
+    app.post("/validateToken", async ({ headers, set, jwt }) => {
+      const auth = headers.authorization;
+      if (!auth) {
+        set.status = 401;
+        return { message: "โทเค็นไม่ถูกต้อง" };
+      }
+      const token = auth.split(" ")[1];
+      const payload = await jwt.verify(token);
+
+      if (!payload || !payload.id || typeof payload.id !== "string") {
+        set.status = 401;
+        return { message: "โทเค็นไม่ถูกต้อง" };
+      }
+      return { message: "โทเค็นถูกต้อง" };
+    });
+
     return app;
   });
