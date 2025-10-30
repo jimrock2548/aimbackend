@@ -44,35 +44,37 @@ export const analysisAuthorized = new Elysia()
       }
       const [customerCount, vehicleCount, expvehicleCount, expvehicleInfo] =
         await Promise.all([
-          prisma.customer.count({ where: { branchId: payload.branchId } }),
+          prisma.customer.count({
+            where: { branchId: payload.branchId },
+          }),
           prisma.vehicle.count({
             where: { customer: { branchId: payload.branchId } },
           }),
           prisma.$queryRaw<{ serviceCount: bigint }[]>`
-      SELECT COUNT(*) AS "serviceCount"
-      FROM service s
-      JOIN vehicle v ON v.id = s."vehicleId"
-      JOIN customer c ON c.id = v."customerId"
-      WHERE s."endDate" IS NOT NULL
-  AND s."endDate" > NOW()
-  AND s."endDate" <= NOW() + INTERVAL '30 days'
-    `,
+        SELECT COUNT(*) AS "serviceCount"
+        FROM service s
+        JOIN vehicle v ON v.id = s."vehicleId"
+        JOIN customer c ON c.id = v."customerId"
+        WHERE s."endDate" IS NOT NULL
+          AND s."endDate" > NOW()
+          AND s."endDate" <= NOW() + INTERVAL '30 days'
+          `,
           prisma.$queryRaw`
-      SELECT 
-  s.id AS "serviceId",
-  s."serviceType",
-  s."endDate",
-  v."vehicleNumber",
-  c."firstName" || ' ' || c."lastName" AS "customerName",
-  c.phone
-FROM service s
-JOIN vehicle v ON v.id = s."vehicleId"
-JOIN customer c ON c.id = v."customerId"
-WHERE s."endDate" IS NOT NULL
-  AND s."endDate" > NOW()
-  AND s."endDate" <= NOW() + INTERVAL '30 days'
-ORDER BY s."endDate" ASC;
-    `,
+        SELECT 
+          s.id AS "serviceId",
+          s."serviceType",
+          s."endDate",
+          v."vehicleNumber",
+          c."firstName" || ' ' || c."lastName" AS "customerName",
+          c.phone
+        FROM service s
+        JOIN vehicle v ON v.id = s."vehicleId"
+        JOIN customer c ON c.id = v."customerId"
+        WHERE s."endDate" IS NOT NULL
+          AND s."endDate" > NOW()
+          AND s."endDate" <= NOW() + INTERVAL '30 days'
+        ORDER BY s."endDate" ASC;
+          `,
         ]);
 
       return {

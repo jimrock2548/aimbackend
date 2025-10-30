@@ -107,6 +107,21 @@ export const customerAuthorized = new Elysia()
           },
         });
 
+        // const newCustomers = await prisma.$queryRaw`
+        //   INSERT INTO "customer" ("firstName", "lastName", "phone", "idCardOrTax", "key", "branchId")
+        //   VALUES (
+        //     ${firstName},
+        //     ${lastName},
+        //     ${phone},
+        //     ${encryptedIdCardOrTax},
+        //     ${Buffer.from(await crypto.subtle.exportKey("raw", key)).toString(
+        //       "base64"
+        //     )},
+        //     ${payload.branchId}
+        //   )
+        //   RETURNING *;
+        // `;
+
         const currentDate = new Date();
         const month = currentDate.getMonth() + 1;
         const year = currentDate.getFullYear() + 543;
@@ -511,6 +526,16 @@ export const customerAuthorized = new Elysia()
           where: { id: customerId },
           data: { firstName, lastName, phone },
         });
+
+        // const updatedCustomer = await prisma.$queryRaw`
+        //   UPDATE "customer"
+        //   SET
+        //     "firstName" = ${firstName},
+        //     "lastName" = ${lastName},
+        //     "phone" = ${phone}
+        //   WHERE "id" = ${customerId}
+        //   RETURNING *;
+        // `;
         const ipAddress = headers["x-forwarded-for"]
           ? headers["x-forwarded-for"].split(",")[0].trim()
           : headers["x-real-ip"] || "unknown";
@@ -591,6 +616,19 @@ export const customerAuthorized = new Elysia()
             where: { id: customerId },
           }),
         ]);
+
+        // await prisma.$queryRawUnsafe(`
+        //   BEGIN;
+        //   DELETE FROM "service"
+        //   WHERE "vehicleId" IN (
+        //     SELECT "id" FROM "vehicle" WHERE "customerId" = ${customerId}
+        //   );
+        //   DELETE FROM "vehicle"
+        //   WHERE "customerId" = ${customerId};
+        //   DELETE FROM "customer"
+        //   WHERE "id" = ${customerId};
+        //   COMMIT;
+        // `);
         const ipAddress =
           request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
           request.headers.get("x-real-ip") ||
